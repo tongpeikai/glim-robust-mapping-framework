@@ -3,6 +3,8 @@
 #include <atomic>
 #include <mutex>
 #include <thread>
+#include <deque>
+#include <unordered_map>
 #include <glim/mapping/global_mapping.hpp>
 #include <glim/util/concurrent_vector.hpp>
 #include <glim/robust_mapping/robust_mapping.hpp>
@@ -93,6 +95,8 @@ private:
 #endif
   ConcurrentVector<Eigen::Matrix<double, 7, 1>> input_imu_queue;
   ConcurrentVector<SubMap::Ptr> input_submap_queue;
+  std::deque<SubMap::Ptr> pending_submaps;
+  std::unordered_map<std::uint64_t, SubMap::Ptr> scheduled_submaps;
 
   int optimization_interval;
   std::atomic_bool request_to_optimize;

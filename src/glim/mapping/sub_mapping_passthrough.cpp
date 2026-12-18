@@ -70,8 +70,11 @@ void SubMappingPassthrough::insert_frame(const EstimationFrame::ConstPtr& odom_f
   if (insert_as_keyframe) {
     Callbacks::on_new_keyframe(current, odom_frame);
     keyframes.emplace_back(odom_frame->clone_wo_points());
-    const std::size_t estimated_bytes = odom_frame->frame ? static_cast<std::size_t>(odom_frame->frame->size()) * (sizeof(Eigen::Vector4d) + sizeof(double)) : 0;
-    keyframe_budget.add({static_cast<std::uint64_t>(odom_frame->id), estimated_bytes, 1.0, 0.0, odom_frame->stamp, 0});
+    // keyframes stores clone_wo_points(), so account for the retained object,
+    // not the source cloud that is deliberately not retained here.
+    const std::size_t estimated_bytes = sizeof(EstimationFrame);
+    const std::size_t live_references = odom_frame.use_count() > 0 ? odom_frame.use_count() - 1 : 0;
+    keyframe_budget.add({static_cast<std::uint64_t>(odom_frame->id), estimated_bytes, 1.0, 0.0, odom_frame->stamp, live_references});
     const auto evicted = keyframe_budget.evictable(odom_frame->stamp);
     for (const auto id : evicted) {
       if (keyframes.size() <= 1) break;

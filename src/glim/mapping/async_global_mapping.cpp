@@ -59,7 +59,7 @@ void AsyncGlobalMapping::join() {
 }
 
 int AsyncGlobalMapping::workload() const {
-  return input_submap_queue.size();
+  return input_submap_queue.size() + static_cast<int>(pending_submaps.size()) + static_cast<int>(scheduled_submaps.size());
 }
 
 void AsyncGlobalMapping::save(const std::string& path) {
@@ -91,7 +91,7 @@ void AsyncGlobalMapping::run() {
 #ifdef GLIM_USE_OPENCV
       images.empty() &&
 #endif
-      imu_frames.empty() && submaps.empty()) {
+      imu_frames.empty() && submaps.empty() && pending_submaps.empty() && scheduled_submaps.empty()) {
       if (end_of_sequence) {
         break;
       }
@@ -134,19 +134,31 @@ void AsyncGlobalMapping::run() {
     }
 #endif
 
-    // Submap tasks are necessary state-continuity work: if the bounded
-    // scheduler is full, process the task immediately rather than dropping it.
-    for (const auto& submap : submaps) {
-      if (!mapping_scheduler.submit(robust::TaskKind::Submap, static_cast<std::uint64_t>(submap->id))) {
-        global_mapping->insert_submap(submap);
+    // Preserve FIFO across batches. A full scheduler is drained from its head
+    // before admitting the next submap; necessary submaps are never bypassed.
+    for (const auto& submap : submaps) pending_submaps.push_back(submap);
+    auto process_one = [&] {
+      robust::TaskKind kind; std::uint64_t id;
+      if (!mapping_scheduler.pop(kind, id)) return false;
+      if (kind == robust::TaskKind::Submap) {
+        auto it = scheduled_submaps.find(id);
+        if (it != scheduled_submaps.end()) { global_mapping->insert_submap(it->second); scheduled_submaps.erase(it); }
       }
+      return true;
+    };
+    while (!pending_submaps.empty()) {
+      const auto& submap = pending_submaps.front();
+      const auto id = static_cast<std::uint64_t>(submap->id);
+      if (!mapping_scheduler.submit(robust::TaskKind::Submap, id)) { process_one(); continue; }
+      scheduled_submaps.emplace(id, submap);
+      pending_submaps.pop_front();
     }
     robust::TaskKind task_kind;
     std::uint64_t task_id;
     while (mapping_scheduler.pop(task_kind, task_id)) {
       if (task_kind != robust::TaskKind::Submap) continue;
-      auto it = std::find_if(submaps.begin(), submaps.end(), [&](const auto& submap) { return static_cast<std::uint64_t>(submap->id) == task_id; });
-      if (it != submaps.end()) global_mapping->insert_submap(*it);
+      auto it = scheduled_submaps.find(task_id);
+      if (it != scheduled_submaps.end()) { global_mapping->insert_submap(it->second); scheduled_submaps.erase(it); }
     }
 
     last_optimization_time = std::chrono::high_resolution_clock::now();

@@ -14,3 +14,9 @@
 - Connected temporal coverage validation to IMU integration and made fault replay call the real guard modules.
 - Added real GLIM preprocessing timing output and clarified model-estimated latency limitations.
 
+## v1.0.2
+
+- Preserved FIFO ordering for pending asynchronous submaps when the bounded scheduler is full.
+- Accounted keyframe bytes using the retained clone object and used live shared-pointer counts for reference protection.
+- Corrected the experiment report to identify CI as standalone component validation; full GLIM CPU validation remains environment-dependent.
+
