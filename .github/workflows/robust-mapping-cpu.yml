@@ -1,0 +1,13 @@
+name: robust-mapping-cpu
+on: [push, pull_request]
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure lightweight build
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGLIM_ROBUST_STANDALONE_ONLY=ON
+      - name: Build
+        run: cmake --build build -j2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

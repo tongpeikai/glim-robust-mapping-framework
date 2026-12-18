@@ -1,0 +1,11 @@
+docs/html/*
+site/*
+imgui.ini
+
+# Local build, benchmark and replay outputs
+build*/
+robust_mapping_benchmark.csv
+robust_mapping_events.csv
+robust_mapping_events.json
+fault_replay.csv
+fault_replay.json
