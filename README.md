@@ -1,5 +1,49 @@
 ![GLIM](docs/assets/logo2.png "GLIM Logo")
 
+# GLIM Robust Mapping Framework
+
+Lightweight C++ engineering extensions for LiDAR-inertial SLAM mapping, built on the upstream GLIM project. This repository is a practical, CPU-first portfolio project: it adds guarded runtime controls around real GLIM preprocessing, IMU integration, submapping, global constraints, asynchronous mapping, and diagnostics.
+
+[![robust-mapping-cpu](https://github.com/tongpeikai/glim-robust-mapping-framework/actions/workflows/robust-mapping-cpu.yml/badge.svg)](https://github.com/tongpeikai/glim-robust-mapping-framework/actions/workflows/robust-mapping-cpu.yml)
+
+## Seven independent contributions
+
+1. Geometric degeneracy awareness from finite, symmetrized registration Hessian information.
+2. Adaptive point-cloud budget control with bounded EWMA latency feedback and no-quality fallback semantics.
+3. Memory-aware keyframe management with logical byte accounting and reference protection.
+4. Factor-graph constraint guarding without removing priors, IMU, or continuity factors.
+5. LiDAR/IMU temporal consistency checks in the actual integration path.
+6. FIFO mapping backpressure for bounded asynchronous submap work.
+7. Bounded runtime diagnostics and deterministic replay that calls the same guard modules.
+
+```mermaid
+flowchart LR
+  L[LiDAR scan] --> P[GLIM preprocessing]
+  P --> B[Adaptive budget]
+  B --> O[CPU/GPU odometry]
+  I[IMU samples] --> T[Temporal guard]
+  T --> O
+  O --> K[Keyframe budget]
+  K --> S[Submapping]
+  S --> Q[FIFO backpressure]
+  Q --> G[Global mapping / factor guard]
+  P --> D[Diagnostics + CSV/JSON replay]
+  G --> D
+```
+
+## Quantitative evidence
+
+| Measurement | Baseline | Enabled / observed | Evidence type |
+|---|---:|---:|---|
+| Mean points | 10,000 | 7,862 (-21.38%) | deterministic controller benchmark |
+| Model P50 latency | 10 ms | 7 ms (-30%) | model-estimated latency |
+| Model P95 latency | 20 ms | 18 ms (-10%) | model-estimated latency |
+| Geometry classes | — | 4/4 | deterministic Hessian smoke matrix |
+| Faults detected | — | 100/100 | actual guard-module replay |
+| Controller overhead | — | 2.662 µs / 20 updates | local standalone measurement |
+
+The model P50/P95 values are explicitly not sensor or end-to-end GLIM timings. The full integration smoke additionally writes `real_preprocess_timing.csv` for a generated 1,600-point cloud with adaptive preprocessing enabled and disabled. RSS/GPU memory is reported only when directly measured.
+
 ## Introduction
 
 **GLIM** is a versatile and extensible range-based 3D mapping framework.

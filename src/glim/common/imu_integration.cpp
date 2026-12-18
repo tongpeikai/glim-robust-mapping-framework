@@ -1,6 +1,7 @@
 #include <glim/common/imu_integration.hpp>
 
 #include <glim/util/config.hpp>
+#include <glim/robust_mapping/robust_mapping.hpp>
 #include <cmath>
 
 namespace glim {
@@ -44,6 +45,7 @@ void IMUIntegration::insert_imu(double stamp, const Eigen::Vector3d& linear_acc,
 
 int IMUIntegration::integrate_imu(double start_time, double end_time, const gtsam::imuBias::ConstantBias& bias, int* num_integrated) {
   *num_integrated = 0;
+  if (temporal_guard_enabled) { std::vector<double> times; for (const auto& x : imu_queue) times.push_back(x[0]); if (robust::check_temporal(start_time,end_time,times).status != robust::TemporalStatus::Covered) return 0; }
   imu_measurements->resetIntegrationAndSetBias(bias);
 
   int cursor = 0;
